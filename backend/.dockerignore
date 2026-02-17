@@ -1,0 +1,132 @@
+# =============================================================================
+# .dockerignore - backend/.dockerignore
+# =============================================================================
+#
+# Ce fichier liste tout ce qui NE DOIT PAS être copié dans l'image Docker.
+# C'est comme .gitignore mais pour Docker.
+#
+# POURQUOI C'EST IMPORTANT ?
+# 1. Réduire la taille de l'image (plus rapide à construire et transférer)
+# 2. Éviter de copier des secrets (.env, clés API)
+# 3. Éviter des conflits (venv local vs packages dans l'image)
+# 4. Améliorer la sécurité
+#
+# SYNTAXE:
+# - fichier.txt     → Ignore ce fichier spécifique
+# - *.pyc           → Ignore tous les fichiers .pyc
+# - dossier/        → Ignore ce dossier et son contenu
+# - !important.txt  → Exception : NE PAS ignorer ce fichier
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# ENVIRONNEMENTS VIRTUELS PYTHON
+# -----------------------------------------------------------------------------
+# On les ignore car on installe les dépendances DANS l'image Docker
+# avec pip install -r requirements.txt
+# -----------------------------------------------------------------------------
+venv/
+env/
+.venv/
+ENV/
+
+# -----------------------------------------------------------------------------
+# CACHE PYTHON
+# -----------------------------------------------------------------------------
+# Fichiers générés automatiquement par Python, inutiles dans l'image
+# __pycache__/ contient les fichiers .pyc (bytecode compilé)
+# -----------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.pytest_cache/
+
+# -----------------------------------------------------------------------------
+# BASE DE DONNÉES LOCALE
+# -----------------------------------------------------------------------------
+# On utilise PostgreSQL en production, pas SQLite
+# La BDD locale contient des données de test qui ne doivent pas aller en prod
+# -----------------------------------------------------------------------------
+db.sqlite3
+*.sqlite3
+
+# -----------------------------------------------------------------------------
+# FICHIERS DE SECRETS ET CONFIGURATION LOCALE
+# -----------------------------------------------------------------------------
+# TRÈS IMPORTANT : Ne JAMAIS copier les fichiers contenant des secrets !
+# Ces fichiers contiennent des mots de passe, clés API, etc.
+# En production, on utilise des variables d'environnement
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.production
+*.env
+secrets/
+
+# -----------------------------------------------------------------------------
+# GIT
+# -----------------------------------------------------------------------------
+# L'historique Git n'est pas nécessaire dans l'image
+# Peut contenir des informations sensibles dans les anciens commits
+# -----------------------------------------------------------------------------
+.git/
+.gitignore
+
+# -----------------------------------------------------------------------------
+# IDE ET ÉDITEURS
+# -----------------------------------------------------------------------------
+# Configuration spécifique à votre éditeur de code
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# -----------------------------------------------------------------------------
+# FICHIERS DE BUILD ET TEMPORAIRES
+# -----------------------------------------------------------------------------
+*.log
+*.tmp
+*.temp
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+
+# -----------------------------------------------------------------------------
+# DOCKER
+# -----------------------------------------------------------------------------
+# On n'a pas besoin du Dockerfile dans l'image finale
+# -----------------------------------------------------------------------------
+Dockerfile
+docker-compose*.yml
+.docker/
+
+# -----------------------------------------------------------------------------
+# DOCUMENTATION ET TESTS
+# -----------------------------------------------------------------------------
+# Pas nécessaires en production
+# -----------------------------------------------------------------------------
+docs/
+tests/
+*.md
+README*
+LICENSE
+
+# -----------------------------------------------------------------------------
+# FICHIERS STATIQUES COLLECTÉS
+# -----------------------------------------------------------------------------
+# Ce dossier est regénéré par collectstatic dans le Dockerfile
+# -----------------------------------------------------------------------------
+staticfiles/
+
+# -----------------------------------------------------------------------------
+# FICHIERS MEDIA UPLOADÉS
+# -----------------------------------------------------------------------------
+# Les fichiers uploadés par les utilisateurs sont stockés ailleurs en prod
+# (ex: Amazon S3, Google Cloud Storage)
+# -----------------------------------------------------------------------------
+media/
+uploads/

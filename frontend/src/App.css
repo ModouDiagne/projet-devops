@@ -1,0 +1,35 @@
+/**
+ * STYLES APP - src/App.css
+ * ========================
+ * 
+ * Styles du composant App (layout principal).
+ */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f7fa;
+}
+
+.main-content {
+  flex: 1;
+  padding-bottom: 2rem;
+}
+
+/* Footer */
+.footer {
+  background: #333;
+  color: white;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.footer p {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+.footer p:first-child {
+  font-weight: 600;
+}

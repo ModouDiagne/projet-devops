@@ -1,0 +1,59 @@
+# =============================================================================
+# service.yaml - k8s/frontend/service.yaml
+# =============================================================================
+#
+# SERVICE POUR LE FRONTEND
+# ========================
+# Ce Service expose le frontend à l'extérieur du cluster.
+#
+# TYPE : NodePort
+# Permet d'accéder au frontend depuis votre navigateur via :
+# http://<IP_MINIKUBE>:30080
+#
+# ALTERNATIVE : LoadBalancer
+# En production sur le cloud, utilisez LoadBalancer pour obtenir
+# une IP publique automatiquement.
+#
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: projet-devops
+  labels:
+    app: frontend
+spec:
+  # -------------------------------------------------------------------------
+  # TYPE : NodePort
+  # -------------------------------------------------------------------------
+  # NodePort expose le service sur un port fixe de chaque nœud
+  # 
+  # Comment ça marche :
+  # ┌─────────────────────────────────────────────────────────────┐
+  # │  Votre navigateur                                           │
+  # │        │                                                     │
+  # │        ▼ http://<IP>:30080                                  │
+  # │  ┌─────────────────────────────────────────────────────┐   │
+  # │  │  Nœud Minikube (port 30080)                         │   │
+  # │  │        │                                             │   │
+  # │  │        ▼                                             │   │
+  # │  │  Service (port 80)                                   │   │
+  # │  │        │                                             │   │
+  # │  │        ▼                                             │   │
+  # │  │  Pod Frontend (containerPort 80)                    │   │
+  # │  └─────────────────────────────────────────────────────┘   │
+  # └─────────────────────────────────────────────────────────────┘
+  #
+  # -------------------------------------------------------------------------
+  type: NodePort
+  
+  selector:
+    app: frontend
+  
+  ports:
+    - port: 80              # Port du Service (interne au cluster)
+      targetPort: 80        # Port du container
+      nodePort: 30080       # Port externe (30000-32767)
+      protocol: TCP
+      name: http

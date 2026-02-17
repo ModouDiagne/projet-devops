@@ -1,0 +1,54 @@
+# =============================================================================
+# playbook.yml - Playbook Ansible principal
+# =============================================================================
+#
+# Ce playbook orchestre l'installation complète de l'infrastructure :
+# 1. Docker (conteneurisation)
+# 2. Kubernetes / Minikube (orchestration)
+# 3. Jenkins (CI/CD)
+#
+# EXÉCUTION :
+#   ansible-playbook -i inventory.ini playbook.yml
+#   ansible-playbook playbook.yml --check   # Mode simulation (dry run)
+#
+# =============================================================================
+
+---
+- name: Configuration de l'infrastructure DevOps
+  hosts: dev_servers
+  become: yes
+  vars:
+    # Utilisateur à ajouter au groupe docker (modifiez selon votre machine)
+    docker_user: "{{ ansible_user | default('root') }}"
+
+  tasks:
+    - name: Afficher le host cible
+      ansible.builtin.debug:
+        msg: "Configuration de {{ inventory_hostname }}"
+
+# -----------------------------------------------------------------------------
+# BLOC 1 : Installation Docker
+# -----------------------------------------------------------------------------
+- name: Installer Docker et Docker Compose
+  hosts: dev_servers
+  become: yes
+  roles:
+    - role: docker
+
+# -----------------------------------------------------------------------------
+# BLOC 2 : Installation Kubernetes (Minikube + kubectl)
+# -----------------------------------------------------------------------------
+- name: Configurer Kubernetes (Minikube)
+  hosts: k8s_master
+  become: yes
+  roles:
+    - role: kubernetes
+
+# -----------------------------------------------------------------------------
+# BLOC 3 : Installation Jenkins
+# -----------------------------------------------------------------------------
+- name: Installer et configurer Jenkins
+  hosts: jenkins_server
+  become: yes
+  roles:
+    - role: jenkins

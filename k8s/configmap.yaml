@@ -1,0 +1,63 @@
+# =============================================================================
+# configmap.yaml - k8s/configmap.yaml
+# =============================================================================
+#
+# QU'EST-CE QU'UN CONFIGMAP ?
+# ===========================
+# Un ConfigMap stocke des données de configuration NON-SENSIBLES.
+# Ces données peuvent être injectées dans les pods comme :
+# - Variables d'environnement
+# - Fichiers de configuration
+# - Arguments de ligne de commande
+#
+# DIFFÉRENCE AVEC SECRET :
+# - ConfigMap : Données NON chiffrées (URLs, paramètres, etc.)
+# - Secret    : Données SENSIBLES chiffrées (mots de passe, clés API)
+#
+# COMMENT ÇA MARCHE ?
+# ┌──────────────────────────────────────────────────────────────┐
+# │  ConfigMap                        Pod                        │
+# │  ┌─────────────────────────┐     ┌────────────────────────┐ │
+# │  │ DATABASE_HOST: postgres │ →→→ │ env:                   │ │
+# │  │ DEBUG: "false"          │     │   DATABASE_HOST=postgres│ │
+# │  │ ALLOWED_HOSTS: ...      │     │   DEBUG=false          │ │
+# │  └─────────────────────────┘     └────────────────────────┘ │
+# └──────────────────────────────────────────────────────────────┘
+#
+# =============================================================================
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config              # Nom du ConfigMap
+  namespace: projet-devops      # Dans notre namespace
+  labels:
+    app: ecommerce
+data:
+  # -------------------------------------------------------------------------
+  # CONFIGURATION DJANGO
+  # -------------------------------------------------------------------------
+  # Ces valeurs seront des variables d'environnement dans le pod backend
+  # -------------------------------------------------------------------------
+  
+  # Mode debug désactivé en production
+  DEBUG: "False"
+  
+  # Hôtes autorisés à accéder à Django
+  # Le pod backend sera accessible via ces noms
+  ALLOWED_HOSTS: "localhost,127.0.0.1,backend,backend.projet-devops.svc.cluster.local"
+  
+  # -------------------------------------------------------------------------
+  # CONFIGURATION BASE DE DONNÉES
+  # -------------------------------------------------------------------------
+  # Le nom d'hôte 'postgres' correspond au Service Kubernetes PostgreSQL
+  # Kubernetes résout automatiquement ce nom en adresse IP
+  # -------------------------------------------------------------------------
+  DATABASE_HOST: "postgres"
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: "projet_db"
+  
+  # -------------------------------------------------------------------------
+  # CONFIGURATION FRONTEND
+  # -------------------------------------------------------------------------
+  VITE_API_URL: "/api"

@@ -1,0 +1,37 @@
+# =============================================================================
+# service.yaml - k8s/backend/service.yaml
+# =============================================================================
+#
+# SERVICE POUR LE BACKEND DJANGO
+# ==============================
+# Ce Service permet au frontend (Nginx) d'atteindre le backend Django.
+#
+# TYPE : ClusterIP (interne au cluster)
+# Le frontend utilise "backend:8000" pour appeler l'API.
+#
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend                 # Nom DNS : backend.projet-devops.svc.cluster.local
+  namespace: projet-devops
+  labels:
+    app: backend
+spec:
+  type: ClusterIP
+  
+  # -------------------------------------------------------------------------
+  # SÉLECTEUR
+  # -------------------------------------------------------------------------
+  # Redirige vers tous les pods avec label "app: backend"
+  # Avec 2 répliques, le traffic est distribué automatiquement (load balancing)
+  # -------------------------------------------------------------------------
+  selector:
+    app: backend
+  
+  ports:
+    - port: 8000
+      targetPort: 8000
+      protocol: TCP
+      name: http

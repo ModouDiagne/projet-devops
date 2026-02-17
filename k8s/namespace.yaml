@@ -1,0 +1,33 @@
+# =============================================================================
+# namespace.yaml - k8s/namespace.yaml
+# =============================================================================
+#
+# QU'EST-CE QU'UN NAMESPACE ?
+# ===========================
+# Un namespace est comme un "dossier virtuel" dans Kubernetes.
+# Il permet d'isoler les ressources d'un projet des autres.
+#
+# AVANTAGES :
+# - Isolation : Les ressources avec le même nom peuvent exister dans différents namespaces
+# - Organisation : Regrouper les ressources par projet/équipe/environnement
+# - Quotas : Limiter les ressources (CPU, mémoire) par namespace
+#
+# EXEMPLES DE NAMESPACES :
+# - default     : Namespace par défaut
+# - kube-system : Composants système de Kubernetes
+# - projet-dev  : Notre projet (développement)
+# - projet-prod : Notre projet (production)
+#
+# UTILISATION :
+# kubectl get pods -n projet-devops    ← Liste les pods de notre namespace
+# kubectl get all -n projet-devops     ← Liste toutes les ressources
+#
+# =============================================================================
+
+apiVersion: v1          # Version de l'API Kubernetes
+kind: Namespace         # Type de ressource : Namespace
+metadata:
+  name: projet-devops   # Nom du namespace
+  labels:               # Étiquettes pour identifier/filtrer
+    app: ecommerce
+    environment: development

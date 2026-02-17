@@ -1,0 +1,24 @@
+# =============================================================================
+# DÉPENDANCES DU PROJET BACKEND
+# =============================================================================
+# Ce fichier liste toutes les bibliothèques Python nécessaires.
+# Pour installer : pip install -r requirements.txt
+# =============================================================================
+
+# Framework web Django (la base de notre backend)
+Django>=4.2,<5.0
+
+# Extension pour créer des APIs REST facilement
+djangorestframework>=3.14,<4.0
+
+# Permet au frontend React (port 3000) de communiquer avec Django (port 8000)
+django-cors-headers>=4.3,<5.0
+
+# Driver pour se connecter à PostgreSQL depuis Python
+psycopg2-binary>=2.9,<3.0
+
+# Charger les variables d'environnement depuis un fichier .env
+python-dotenv>=1.0,<2.0
+
+# Serveur web de production (utilisé dans Docker)
+gunicorn>=21.0,<22.0

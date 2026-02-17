@@ -1,0 +1,78 @@
+# =============================================================================
+# service.yaml - k8s/postgres/service.yaml
+# =============================================================================
+#
+# QU'EST-CE QU'UN SERVICE ?
+# =========================
+# Un Service fournit une adresse réseau STABLE pour accéder aux pods.
+#
+# PROBLÈME SANS SERVICE :
+# Les pods ont des IPs dynamiques qui changent à chaque redémarrage.
+# Comment le backend peut-il trouver PostgreSQL si son IP change ?
+#
+# SOLUTION AVEC SERVICE :
+# Le Service a un nom DNS fixe (exemple: "postgres") qui ne change jamais.
+# Kubernetes redirige automatiquement vers les pods disponibles.
+#
+# COMMENT ÇA MARCHE ?
+# ┌─────────────────────────────────────────────────────────────┐
+# │                                                              │
+# │   Backend Pod                    Service                    │
+# │   ┌─────────────┐               ┌───────────────────┐       │
+# │   │ Connect to  │ ─────────────►│  postgres:5432    │       │
+# │   │ "postgres"  │               │  (nom DNS fixe)   │       │
+# │   └─────────────┘               └─────────┬─────────┘       │
+# │                                           │                  │
+# │                                           ▼                  │
+# │                                  ┌─────────────────┐        │
+# │                                  │  Pod PostgreSQL │        │
+# │                                  │  IP: 10.x.x.x   │        │
+# │                                  └─────────────────┘        │
+# │                                                              │
+# └─────────────────────────────────────────────────────────────┘
+#
+# TYPES DE SERVICES :
+# - ClusterIP   : Accessible UNIQUEMENT dans le cluster (défaut)
+# - NodePort    : Accessible depuis l'extérieur via un port du nœud
+# - LoadBalancer: Accessible via un load balancer cloud
+#
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres                # Nom du Service (= nom DNS dans le cluster)
+  namespace: projet-devops
+  labels:
+    app: postgres
+spec:
+  # -------------------------------------------------------------------------
+  # TYPE DE SERVICE
+  # -------------------------------------------------------------------------
+  # ClusterIP : Accessible uniquement depuis l'intérieur du cluster
+  # C'est parfait pour PostgreSQL car seul le backend doit y accéder
+  # -------------------------------------------------------------------------
+  type: ClusterIP
+  
+  # -------------------------------------------------------------------------
+  # SÉLECTEUR
+  # -------------------------------------------------------------------------
+  # Vers quels pods rediriger le trafic ?
+  # Tous les pods avec le label "app: postgres"
+  # -------------------------------------------------------------------------
+  selector:
+    app: postgres
+  
+  # -------------------------------------------------------------------------
+  # PORTS
+  # -------------------------------------------------------------------------
+  # port       : Port exposé par le Service
+  # targetPort : Port du container (celui dans le Deployment)
+  # 
+  # Les autres pods peuvent se connecter à postgres:5432
+  # -------------------------------------------------------------------------
+  ports:
+    - port: 5432
+      targetPort: 5432
+      protocol: TCP
+      name: postgres

@@ -1,0 +1,73 @@
+# =============================================================================
+# pvc.yaml - k8s/postgres/pvc.yaml
+# =============================================================================
+#
+# QU'EST-CE QU'UN PVC (PersistentVolumeClaim) ?
+# =============================================
+# Un PVC demande du stockage persistant à Kubernetes.
+# 
+# PROBLÈME SANS PVC :
+# Quand un pod redémarre, toutes ses données sont PERDUES !
+# C'est catastrophique pour une base de données.
+#
+# SOLUTION AVEC PVC :
+# Le PVC crée un "disque dur virtuel" qui survit aux redémarrages.
+#
+# COMMENT ÇA MARCHE ?
+# ┌─────────────────────────────────────────────────────────────┐
+# │                                                              │
+# │   PVC (Demande)              PV (Stockage)      Pod         │
+# │   ┌───────────┐              ┌───────────┐    ┌───────┐    │
+# │   │ "Je veux  │  ──────────► │ 1Gi de    │◄───│Postgres│   │
+# │   │  1Gi"     │   binding    │ stockage  │    │ /data │   │
+# │   └───────────┘              └───────────┘    └───────┘    │
+# │                                                              │
+# │   Le PV peut être :                                         │
+# │   - Un dossier sur le nœud (hostPath)                       │
+# │   - Un disque cloud (AWS EBS, GCP PD, Azure Disk)          │
+# │   - Un volume réseau (NFS, Ceph, GlusterFS)                │
+# │                                                              │
+# └─────────────────────────────────────────────────────────────┘
+#
+# =============================================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc               # Nom de la demande de stockage
+  namespace: projet-devops
+  labels:
+    app: postgres
+spec:
+  # -------------------------------------------------------------------------
+  # MODE D'ACCÈS
+  # -------------------------------------------------------------------------
+  # - ReadWriteOnce (RWO) : Lecture/écriture par UN SEUL nœud
+  # - ReadOnlyMany  (ROX) : Lecture seule par PLUSIEURS nœuds
+  # - ReadWriteMany (RWX) : Lecture/écriture par PLUSIEURS nœuds
+  # 
+  # PostgreSQL utilise RWO car une seule instance écrit à la fois
+  # -------------------------------------------------------------------------
+  accessModes:
+    - ReadWriteOnce
+  
+  # -------------------------------------------------------------------------
+  # TAILLE DU STOCKAGE
+  # -------------------------------------------------------------------------
+  # 1Gi = 1 Gibibyte (≈ 1.07 GB)
+  # Suffisant pour un projet de développement
+  # -------------------------------------------------------------------------
+  resources:
+    requests:
+      storage: 1Gi
+  
+  # -------------------------------------------------------------------------
+  # CLASSE DE STOCKAGE
+  # -------------------------------------------------------------------------
+  # Minikube fournit "standard" par défaut
+  # En production, utilisez la classe adaptée à votre cloud :
+  # - AWS : gp2, gp3
+  # - GCP : standard, ssd
+  # - Azure : default, managed-premium
+  # -------------------------------------------------------------------------
+  storageClassName: standard

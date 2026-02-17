@@ -1,0 +1,56 @@
+# =============================================================================
+# Rôle Ansible : Installation de Kubernetes (Minikube + kubectl)
+# =============================================================================
+# Ce rôle installe kubectl et Minikube pour un cluster Kubernetes local.
+# =============================================================================
+
+---
+- name: Télécharger kubectl
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ kubectl_version | default('v1.28.0') }}/bin/linux/amd64/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: '0755'
+    force: yes
+
+- name: Vérifier l'installation de kubectl
+  ansible.builtin.command: kubectl version --client
+  register: kubectl_version_out
+  changed_when: false
+
+- name: Afficher la version kubectl
+  ansible.builtin.debug:
+    msg: "kubectl installé : {{ kubectl_version_out.stdout_lines[0] }}"
+
+- name: Télécharger Minikube
+  ansible.builtin.get_url:
+    url: https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+    dest: /usr/local/bin/minikube
+    mode: '0755'
+    force: yes
+
+- name: Vérifier l'installation de Minikube
+  ansible.builtin.command: minikube version
+  register: minikube_version
+  changed_when: false
+
+- name: Afficher la version Minikube
+  ansible.builtin.debug:
+    msg: "Minikube installé : {{ minikube_version.stdout_lines[0] }}"
+
+- name: Démarrer le cluster Minikube (si non démarré)
+  ansible.builtin.command: minikube start --driver=docker
+  args:
+    creates: /root/.kube/config
+  become_user: root
+  ignore_errors: yes
+  register: minikube_start
+
+- name: Afficher le statut Minikube
+  ansible.builtin.command: minikube status
+  register: minikube_status
+  changed_when: false
+  ignore_errors: yes
+
+- name: Afficher le statut du cluster
+  ansible.builtin.debug:
+    msg: "{{ minikube_status.stdout_lines | default(['Minikube non démarré']) }}"

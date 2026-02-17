@@ -1,0 +1,236 @@
+# =============================================================================
+# docker-compose.yml - projet-devops/docker-compose.yml
+# =============================================================================
+#
+# Docker Compose orchestre plusieurs conteneurs Docker ensemble.
+# Au lieu de lancer chaque conteneur manuellement, une seule commande :
+# 
+#   docker-compose up -d
+#
+# NOTRE ARCHITECTURE :
+# ┌─────────────────────────────────────────────────────────────────┐
+# │                                                                  │
+# │    Navigateur (port 80)                                         │
+# │         │                                                        │
+# │         ▼                                                        │
+# │    ┌─────────────────────────────────────────────────────────┐  │
+# │    │  FRONTEND (Nginx) - Port 80                             │  │
+# │    │  - Sert les fichiers React                              │  │
+# │    │  - Redirige /api vers Backend                           │  │
+# │    └─────────────────────────────────────────────────────────┘  │
+# │                    │                                             │
+# │                    ▼ /api/*                                      │
+# │    ┌─────────────────────────────────────────────────────────┐  │
+# │    │  BACKEND (Django/Gunicorn) - Port 8000                  │  │
+# │    │  - API REST                                              │  │
+# │    │  - Logique métier                                        │  │
+# │    └─────────────────────────────────────────────────────────┘  │
+# │                    │                                             │
+# │                    ▼                                             │
+# │    ┌─────────────────────────────────────────────────────────┐  │
+# │    │  DATABASE (PostgreSQL) - Port 5432                      │  │
+# │    │  - Stockage des données                                  │  │
+# │    │  - Volume persistant                                     │  │
+# │    └─────────────────────────────────────────────────────────┘  │
+# │                                                                  │
+# └─────────────────────────────────────────────────────────────────┘
+#
+# =============================================================================
+
+# Version de la syntaxe Docker Compose
+version: '3.8'
+
+# =============================================================================
+# SERVICES
+# =============================================================================
+# Chaque service = un conteneur Docker
+# =============================================================================
+services:
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 1 : BASE DE DONNÉES POSTGRESQL
+  # ---------------------------------------------------------------------------
+  # PostgreSQL est une base de données relationnelle puissante et gratuite
+  # On l'utilise en production au lieu de SQLite
+  # ---------------------------------------------------------------------------
+  db:
+    # Image officielle PostgreSQL version 15 (légère avec Alpine Linux)
+    image: postgres:15-alpine
+    
+    # Nom du conteneur (optionnel mais utile pour debug)
+    container_name: projet_db
+    
+    # -------------------------------------------------------------------------
+    # VARIABLES D'ENVIRONNEMENT
+    # -------------------------------------------------------------------------
+    # Configuration de PostgreSQL
+    # ${VARIABLE:-défaut} signifie : utilise $VARIABLE ou "défaut" si vide
+    # Ces variables viennent du fichier .env
+    # -------------------------------------------------------------------------
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-projet_db}
+      POSTGRES_USER: ${POSTGRES_USER:-projet_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-projet_password}
+    
+    # -------------------------------------------------------------------------
+    # VOLUMES
+    # -------------------------------------------------------------------------
+    # Les volumes permettent de PERSISTER les données
+    # Sans volume, les données sont PERDUES quand le conteneur s'arrête !
+    # 
+    # postgres_data:/var/lib/postgresql/data signifie :
+    # - postgres_data = nom du volume (défini plus bas)
+    # - /var/lib/postgresql/data = dossier dans le conteneur où PostgreSQL stocke ses données
+    # -------------------------------------------------------------------------
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    
+    # -------------------------------------------------------------------------
+    # RÉSEAU
+    # -------------------------------------------------------------------------
+    # Tous les services sur le même réseau peuvent communiquer
+    # Le service "db" sera accessible par son nom depuis les autres services
+    # -------------------------------------------------------------------------
+    networks:
+      - projet_network
+    
+    # -------------------------------------------------------------------------
+    # HEALTHCHECK
+    # -------------------------------------------------------------------------
+    # Vérifie que PostgreSQL est prêt à recevoir des connexions
+    # Les autres services attendent que ce check passe avant de démarrer
+    # -------------------------------------------------------------------------
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-projet_user}"]
+      interval: 10s    # Vérifie toutes les 10 secondes
+      timeout: 5s      # Attend max 5 secondes pour une réponse
+      retries: 5       # Réessaie 5 fois avant de déclarer "unhealthy"
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 2 : BACKEND DJANGO
+  # ---------------------------------------------------------------------------
+  backend:
+    # -------------------------------------------------------------------------
+    # BUILD
+    # -------------------------------------------------------------------------
+    # Au lieu d'utiliser une image existante, on construit la nôtre
+    # context: dossier contenant le Dockerfile
+    # dockerfile: nom du fichier (si différent de "Dockerfile")
+    # -------------------------------------------------------------------------
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    
+    container_name: projet_backend
+    
+    # -------------------------------------------------------------------------
+    # VARIABLES D'ENVIRONNEMENT
+    # -------------------------------------------------------------------------
+    # Configuration de Django et connexion à la base de données
+    # -------------------------------------------------------------------------
+    environment:
+      # Mode debug désactivé en production (sécurité)
+      DEBUG: ${DEBUG:-False}
+      
+      # Clé secrète Django (doit être unique et secrète !)
+      SECRET_KEY: ${SECRET_KEY:-votre-cle-secrete-a-changer}
+      
+      # Hôtes autorisés (domaines qui peuvent accéder à Django)
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      
+      # Configuration de la base de données
+      # "db" est le nom du service PostgreSQL (Docker résout le nom en IP)
+      DATABASE_URL: postgres://${POSTGRES_USER:-projet_user}:${POSTGRES_PASSWORD:-projet_password}@db:5432/${POSTGRES_DB:-projet_db}
+    
+    # -------------------------------------------------------------------------
+    # PORTS
+    # -------------------------------------------------------------------------
+    # Format : "port_hôte:port_conteneur"
+    # 8000:8000 = le port 8000 de votre machine pointe vers le port 8000 du conteneur
+    # -------------------------------------------------------------------------
+    ports:
+      - "8000:8000"
+    
+    # -------------------------------------------------------------------------
+    # DÉPENDANCES
+    # -------------------------------------------------------------------------
+    # depends_on définit l'ordre de démarrage
+    # condition: service_healthy = attend que le healthcheck de db passe
+    # Sinon Django essaierait de se connecter à PostgreSQL avant qu'il soit prêt
+    # -------------------------------------------------------------------------
+    depends_on:
+      db:
+        condition: service_healthy
+    
+    networks:
+      - projet_network
+    
+    # -------------------------------------------------------------------------
+    # VOLUMES EN DÉVELOPPEMENT (optionnel)
+    # -------------------------------------------------------------------------
+    # En développement, on peut monter le code source pour voir les changements
+    # en temps réel sans reconstruire l'image
+    # Décommentez ces lignes pour le développement :
+    # -------------------------------------------------------------------------
+    # volumes:
+    #   - ./backend:/app
+
+  # ---------------------------------------------------------------------------
+  # SERVICE 3 : FRONTEND REACT (servi par Nginx)
+  # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      # -----------------------------------------------------------------------
+      # BUILD ARGS
+      # -----------------------------------------------------------------------
+      # Arguments passés au Dockerfile pendant la construction
+      # VITE_API_URL sera intégré dans le code JavaScript compilé
+      # -----------------------------------------------------------------------
+      args:
+        VITE_API_URL: /api
+    
+    container_name: projet_frontend
+    
+    # -------------------------------------------------------------------------
+    # PORTS
+    # -------------------------------------------------------------------------
+    # Le frontend est accessible sur le port 3080
+    # Quand vous allez sur http://localhost:3080, vous accédez au frontend
+    # -------------------------------------------------------------------------
+    ports:
+      - "3080:80"
+    
+    # -------------------------------------------------------------------------
+    # DÉPENDANCES
+    # -------------------------------------------------------------------------
+    # Le frontend attend que le backend soit démarré
+    # Car Nginx fait un reverse proxy vers le backend
+    # -------------------------------------------------------------------------
+    depends_on:
+      - backend
+    
+    networks:
+      - projet_network
+
+# =============================================================================
+# VOLUMES
+# =============================================================================
+# Les volumes Docker permettent de persister des données
+# Même si vous supprimez et recréez les conteneurs, les données restent
+# =============================================================================
+volumes:
+  postgres_data:
+    # Ce volume stockera les données PostgreSQL
+    # Localisation : /var/lib/docker/volumes/projet_postgres_data/_data
+
+# =============================================================================
+# RÉSEAUX
+# =============================================================================
+# Un réseau privé où tous nos services peuvent communiquer
+# Les services se trouvent par leur nom (db, backend, frontend)
+# =============================================================================
+networks:
+  projet_network:
+    driver: bridge

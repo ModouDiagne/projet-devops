@@ -1,0 +1,162 @@
+# =============================================================================
+# deployment.yaml - k8s/postgres/deployment.yaml
+# =============================================================================
+#
+# QU'EST-CE QU'UN DEPLOYMENT ?
+# ============================
+# Un Deployment gère le cycle de vie des Pods :
+# - Création des pods selon un template
+# - Mise à jour sans interruption (rolling update)
+# - Scaling (augmenter/diminuer le nombre de pods)
+# - Auto-guérison (redémarrage si un pod tombe)
+#
+# STRUCTURE D'UN DEPLOYMENT :
+# ┌─────────────────────────────────────────────────────────────┐
+# │  Deployment                                                  │
+# │  ┌─────────────────────────────────────────────────────┐    │
+# │  │  ReplicaSet (géré automatiquement)                  │    │
+# │  │  ┌─────────────────────────────────────────────┐    │    │
+# │  │  │  Pod 1         Pod 2         Pod 3         │    │    │
+# │  │  │  ┌─────────┐   ┌─────────┐   ┌─────────┐   │    │    │
+# │  │  │  │Container│   │Container│   │Container│   │    │    │
+# │  │  │  └─────────┘   └─────────┘   └─────────┘   │    │    │
+# │  │  └─────────────────────────────────────────────┘    │    │
+# │  └─────────────────────────────────────────────────────┘    │
+# └─────────────────────────────────────────────────────────────┘
+#
+# =============================================================================
+
+apiVersion: apps/v1           # Version de l'API (apps/v1 pour Deployment)
+kind: Deployment
+metadata:
+  name: postgres              # Nom du Deployment
+  namespace: projet-devops
+  labels:
+    app: postgres
+    tier: database
+spec:
+  # -------------------------------------------------------------------------
+  # NOMBRE DE RÉPLIQUES
+  # -------------------------------------------------------------------------
+  # Pour PostgreSQL, on garde 1 réplique car la gestion de la réplication
+  # de BDD est complexe. En production, utilisez des solutions managées
+  # (AWS RDS, Cloud SQL) ou des opérateurs (CloudNativePG, Zalando)
+  # -------------------------------------------------------------------------
+  replicas: 1
+  
+  # -------------------------------------------------------------------------
+  # SÉLECTEUR
+  # -------------------------------------------------------------------------
+  # Comment le Deployment trouve ses pods : via les labels
+  # -------------------------------------------------------------------------
+  selector:
+    matchLabels:
+      app: postgres
+  
+  # -------------------------------------------------------------------------
+  # TEMPLATE DU POD
+  # -------------------------------------------------------------------------
+  # Définit comment créer chaque pod
+  # -------------------------------------------------------------------------
+  template:
+    metadata:
+      labels:
+        app: postgres         # Labels du pod (doivent correspondre au selector)
+        tier: database
+    spec:
+      containers:
+        - name: postgres
+          # ---------------------------------------------------------------
+          # IMAGE DOCKER
+          # ---------------------------------------------------------------
+          # Image officielle PostgreSQL version 15 sur Alpine Linux
+          # ---------------------------------------------------------------
+          image: postgres:15-alpine
+          
+          # ---------------------------------------------------------------
+          # PORTS
+          # ---------------------------------------------------------------
+          # Port standard de PostgreSQL
+          # ---------------------------------------------------------------
+          ports:
+            - containerPort: 5432
+              name: postgres
+          
+          # ---------------------------------------------------------------
+          # VARIABLES D'ENVIRONNEMENT
+          # ---------------------------------------------------------------
+          # Proviennent du Secret pour les données sensibles
+          # ---------------------------------------------------------------
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DATABASE_NAME
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+          
+          # ---------------------------------------------------------------
+          # RESSOURCES
+          # ---------------------------------------------------------------
+          # requests : Minimum garanti
+          # limits   : Maximum autorisé
+          # ---------------------------------------------------------------
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"       # 250 millicores = 0.25 CPU
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          
+          # ---------------------------------------------------------------
+          # VOLUME - Stockage persistant
+          # ---------------------------------------------------------------
+          # Monte le PVC sur /var/lib/postgresql/data
+          # C'est là que PostgreSQL stocke ses données
+          # ---------------------------------------------------------------
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+          
+          # ---------------------------------------------------------------
+          # PROBES - Vérifications de santé
+          # ---------------------------------------------------------------
+          # livenessProbe  : Est-ce que le container est vivant ?
+          # readinessProbe : Est-ce que le container est prêt à recevoir du trafic ?
+          # ---------------------------------------------------------------
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - projet_user
+            initialDelaySeconds: 30    # Attend 30s avant la première vérification
+            periodSeconds: 10          # Vérifie toutes les 10s
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - projet_user
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      
+      # ---------------------------------------------------------------------
+      # VOLUMES
+      # ---------------------------------------------------------------------
+      # Définit les volumes utilisables par les containers
+      # ---------------------------------------------------------------------
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc    # Référence au PVC créé

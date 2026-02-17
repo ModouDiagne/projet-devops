@@ -1,0 +1,105 @@
+# =============================================================================
+# deployment.yaml - k8s/frontend/deployment.yaml
+# =============================================================================
+#
+# DÉPLOIEMENT DU FRONTEND REACT + NGINX
+# =====================================
+# Ce fichier déploie notre application React servie par Nginx.
+#
+# ARCHITECTURE :
+# ┌─────────────────────────────────────────────────────────────┐
+# │  Pod Frontend                                                │
+# │  ┌─────────────────────────────────────────────────────┐    │
+# │  │                    NGINX                             │    │
+# │  │                                                      │    │
+# │  │   /           → Fichiers React (index.html, etc.)   │    │
+# │  │   /api/*      → Proxy vers backend:8000             │    │
+# │  │                                                      │    │
+# │  └─────────────────────────────────────────────────────┘    │
+# └─────────────────────────────────────────────────────────────┘
+#
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: projet-devops
+  labels:
+    app: frontend
+    tier: presentation
+spec:
+  # -------------------------------------------------------------------------
+  # RÉPLIQUES
+  # -------------------------------------------------------------------------
+  # 2 répliques pour la haute disponibilité
+  # -------------------------------------------------------------------------
+  replicas: 2
+  
+  selector:
+    matchLabels:
+      app: frontend
+  
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  
+  template:
+    metadata:
+      labels:
+        app: frontend
+        tier: presentation
+    spec:
+      containers:
+        - name: frontend
+          # ---------------------------------------------------------------
+          # IMAGE DOCKER
+          # ---------------------------------------------------------------
+          # NOTE : Pour le CI/CD avec Jenkins, le pipeline met à jour cette image
+          # automatiquement avec : kubectl set image deployment/frontend ...
+          # 
+          # Pour développement local avec Minikube :
+          #   image: projet-devops-frontend:latest
+          #   imagePullPolicy: Never
+          # 
+          # Pour production avec Docker Hub :
+          #   image: votre_username/projet-devops-frontend:latest
+          #   imagePullPolicy: Always
+          # ---------------------------------------------------------------
+          image: projet-devops-frontend:latest
+          imagePullPolicy: IfNotPresent    # Télécharge si pas présente localement
+          
+          ports:
+            - containerPort: 80
+              name: http
+          
+          # ---------------------------------------------------------------
+          # RESSOURCES
+          # ---------------------------------------------------------------
+          # Nginx est très léger
+          # ---------------------------------------------------------------
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "100m"
+          
+          # ---------------------------------------------------------------
+          # PROBES
+          # ---------------------------------------------------------------
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5

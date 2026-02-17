@@ -1,0 +1,60 @@
+# =============================================================================
+# Rôle Ansible : Installation de Jenkins
+# =============================================================================
+# Ce rôle installe Jenkins via Docker (méthode recommandée pour la portabilité).
+# Jenkins sera accessible sur le port 8080.
+# =============================================================================
+
+---
+- name: Créer le réseau Docker pour Jenkins
+  community.docker.docker_network:
+    name: jenkins_network
+    state: present
+
+- name: Créer le volume pour les données Jenkins
+  community.docker.docker_volume:
+    name: jenkins_home
+    state: present
+
+- name: Démarrer le conteneur Jenkins
+  community.docker.docker_container:
+    name: jenkins
+    image: jenkins/jenkins:lts-jdk17
+    state: started
+    restart_policy: always
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+    networks:
+      - name: jenkins_network
+    user: root
+    env:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+  register: jenkins_container
+
+- name: Attendre que Jenkins soit prêt
+  ansible.builtin.uri:
+    url: "http://localhost:8080/login"
+    status_code: [200, 403]
+    timeout: 5
+  register: jenkins_ready
+  until: jenkins_ready.status in [200, 403]
+  retries: 30
+  delay: 10
+  ignore_errors: yes
+
+- name: Récupérer le mot de passe initial Jenkins
+  ansible.builtin.slurp:
+    src: /var/lib/docker/volumes/jenkins_home/_data/secrets/initialAdminPassword
+  register: jenkins_password
+  ignore_errors: yes
+
+- name: Afficher les instructions Jenkins
+  ansible.builtin.debug:
+    msg:
+      - "Jenkins est installé et démarré !"
+      - "Accédez à : http://localhost:8080"
+      - "Pour trouver le mot de passe initial : docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword"
+      - "Ou sur l'hôte : docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword"

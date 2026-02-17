@@ -1,0 +1,189 @@
+# =============================================================================
+# deployment.yaml - k8s/backend/deployment.yaml
+# =============================================================================
+#
+# DÉPLOIEMENT DU BACKEND DJANGO
+# =============================
+# Ce fichier déploie notre API Django/Gunicorn dans Kubernetes.
+#
+# PARTICULARITÉS :
+# - Utilise l'image Docker du backend qu'on a construite
+# - Se connecte à PostgreSQL via le Service "postgres"
+# - Exécute les migrations au démarrage (initContainer)
+#
+# =============================================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: projet-devops
+  labels:
+    app: backend
+    tier: api
+spec:
+  # -------------------------------------------------------------------------
+  # NOMBRE DE RÉPLIQUES
+  # -------------------------------------------------------------------------
+  # 2 répliques pour la haute disponibilité
+  # Si un pod tombe, l'autre continue à servir
+  # -------------------------------------------------------------------------
+  replicas: 2
+  
+  selector:
+    matchLabels:
+      app: backend
+  
+  # -------------------------------------------------------------------------
+  # STRATÉGIE DE MISE À JOUR
+  # -------------------------------------------------------------------------
+  # RollingUpdate : Met à jour les pods un par un
+  # Aucune interruption de service pendant la mise à jour !
+  # -------------------------------------------------------------------------
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # 1 pod supplémentaire pendant la mise à jour
+      maxUnavailable: 0  # 0 pod indisponible (toujours au moins 2 actifs)
+  
+  template:
+    metadata:
+      labels:
+        app: backend
+        tier: api
+    spec:
+      # ---------------------------------------------------------------------
+      # INIT CONTAINERS
+      # ---------------------------------------------------------------------
+      # Les initContainers s'exécutent AVANT le container principal
+      # Idéal pour :
+      # - Attendre que la BDD soit prête
+      # - Exécuter les migrations
+      # - Préparer des fichiers
+      # ---------------------------------------------------------------------
+      initContainers:
+        # Attend que PostgreSQL soit prêt
+        - name: wait-for-postgres
+          image: postgres:15-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h postgres -p 5432 -U projet_user; do
+                echo "En attente de PostgreSQL..."
+                sleep 2
+              done
+              echo "PostgreSQL est prêt !"
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+      
+      containers:
+        - name: backend
+          # ---------------------------------------------------------------
+          # IMAGE DOCKER
+          # ---------------------------------------------------------------
+          # NOTE : Pour le CI/CD avec Jenkins, le pipeline met à jour cette image
+          # automatiquement avec : kubectl set image deployment/backend ...
+          # 
+          # Pour développement local avec Minikube :
+          #   image: projet-devops-backend:latest
+          #   imagePullPolicy: Never
+          # 
+          # Pour production avec Docker Hub :
+          #   image: votre_username/projet-devops-backend:latest
+          #   imagePullPolicy: Always
+          # ---------------------------------------------------------------
+          image: projet-devops-backend:latest
+          imagePullPolicy: IfNotPresent    # Télécharge si pas présente localement
+          
+          ports:
+            - containerPort: 8000
+              name: http
+          
+          # ---------------------------------------------------------------
+          # VARIABLES D'ENVIRONNEMENT
+          # ---------------------------------------------------------------
+          env:
+            # Depuis ConfigMap
+            - name: DEBUG
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DEBUG
+            - name: ALLOWED_HOSTS
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: ALLOWED_HOSTS
+            - name: DATABASE_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DATABASE_HOST
+            - name: DATABASE_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DATABASE_PORT
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DATABASE_NAME
+            
+            # Depuis Secret
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: SECRET_KEY
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: DATABASE_URL
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: POSTGRES_PASSWORD
+          
+          # ---------------------------------------------------------------
+          # RESSOURCES
+          # ---------------------------------------------------------------
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          
+          # ---------------------------------------------------------------
+          # PROBES
+          # ---------------------------------------------------------------
+          # Vérifie que Django est prêt via l'endpoint /api/health/
+          # ---------------------------------------------------------------
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
