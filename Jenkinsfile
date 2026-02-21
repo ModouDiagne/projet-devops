@@ -1,27 +1,27 @@
-# =============================================================================
-# Jenkinsfile - Pipeline CI/CD
-# =============================================================================
-#
-# QU'EST-CE QU'UN PIPELINE CI/CD ?
-# =================================
-# CI/CD = Continuous Integration / Continuous Deployment
-# 
-# CI (Intégration Continue) :
-#   - À chaque commit, on teste automatiquement le code
-#   - Détecte les erreurs rapidement
-#
-# CD (Déploiement Continu) :
-#   - Après les tests réussis, déploie automatiquement
-#   - Met l'application à jour sans intervention manuelle
-#
-# NOTRE PIPELINE EN 5 ÉTAPES :
-# 1. Checkout    → Récupère le code depuis Git
-# 2. Lint/Test   → Vérifie la qualité du code
-# 3. Build       → Construit les images Docker
-# 4. Push        → Envoie les images sur Docker Hub
-# 5. Deploy      → Déploie sur Kubernetes
-#
-# =============================================================================
+// =============================================================================
+// Jenkinsfile - Pipeline CI/CD
+// =============================================================================
+//
+// QU'EST-CE QU'UN PIPELINE CI/CD ?
+// =================================
+// CI/CD = Continuous Integration / Continuous Deployment
+//
+// CI (Intégration Continue) :
+//   - À chaque commit, on teste automatiquement le code
+//   - Détecte les erreurs rapidement
+//
+// CD (Déploiement Continu) :
+//   - Après les tests réussis, déploie automatiquement
+//   - Met l'application à jour sans intervention manuelle
+//
+// NOTRE PIPELINE EN 5 ÉTAPES :
+// 1. Checkout    → Récupère le code depuis Git
+// 2. Lint/Test   → Vérifie la qualité du code
+// 3. Build       → Construit les images Docker
+// 4. Push        → Envoie les images sur Docker Hub
+// 5. Deploy      → Déploie sur Kubernetes
+//
+// =============================================================================
 
 pipeline {
     // Agent = machine qui exécute le pipeline
